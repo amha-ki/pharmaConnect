@@ -9,24 +9,24 @@
 
 ## Current progress
 
-Phase 1 requirements and Phase 2 design are complete. Phase 3 currently provides
-the backend project skeleton, core MySQL migration, health endpoint, and React
-foundation.
+Requirements, design, backend authentication/listing APIs, and React integration
+are implemented. MySQL is configured with the `Pharma` database, and Flyway
+applies the core schema automatically. Functional testing is ongoing.
 
 ## Backend
 
-The backend is a Maven WAR project:
+The backend is a Spring Boot Maven project:
 
 ```powershell
-cd backend
-mvn package
+Set-Location backend
+& 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' package
 ```
 
 Run the Spring Boot application with Maven:
 
 ```powershell
-cd backend
-mvn spring-boot:run
+Set-Location backend
+& 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' spring-boot:run
 ```
 
 The initial health endpoint is:
@@ -37,13 +37,18 @@ GET /api/v1/health
 
 ## Database
 
-Create a MySQL database named `pharmacaconnect`, then apply:
+Create a MySQL database named `Pharma`. Flyway applies the schema migration in
+`backend/src/main/resources/db/migration` on startup.
 
-```text
-backend/src/main/resources/db/migration/V1__create_core_schema.sql
+Store local credentials in the ignored file `backend/application-local.properties`:
+
+```properties
+spring.datasource.username=root
+spring.datasource.password=your-local-mysql-password
 ```
 
-Set `MYSQL_USERNAME` and `MYSQL_PASSWORD` environment variables when needed.
+Do not commit this file. Alternatively, set `MYSQL_DATABASE`, `MYSQL_USERNAME`,
+and `MYSQL_PASSWORD` in the process environment.
 
 ## Frontend
 

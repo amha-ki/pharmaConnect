@@ -4,7 +4,7 @@
 
 - Backend: Spring Boot REST with Spring MVC
 - Application server: Spring Boot embedded server
-- Database: MySQL
+- Database: MySQL (`Pharma` schema)
 - Frontend: React
 - API style: REST at `/api/v1`
 - API testing: Postman
