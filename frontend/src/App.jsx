@@ -87,6 +87,9 @@ function App() {
               {user.role === "WHOLESALER" ? (
                 <button type="button" onClick={() => setView("dashboard")}>My listings</button>
               ) : null}
+              {user.role === "ADMINISTRATOR" ? (
+                <button type="button" onClick={() => setView("admin")}>Admin review</button>
+              ) : null}
               <button type="button" onClick={logout}>Log out</button>
             </>
           ) : (
@@ -187,9 +190,14 @@ function App() {
       {view === "dashboard" && user && (
         <WholesalerDashboard
           user={user}
+          setUser={setUser}
           setError={setError}
           setMessage={setMessage}
         />
+      )}
+
+      {view === "admin" && user?.role === "ADMINISTRATOR" && (
+        <AdminDashboard setError={setError} setMessage={setMessage} />
       )}
 
       <footer>
@@ -301,7 +309,7 @@ function ListingDetail({ listing, setView }) {
   );
 }
 
-function WholesalerDashboard({ user, setError, setMessage }) {
+function WholesalerDashboard({ user, setUser, setError, setMessage }) {
   const [listings, setListings] = useState([]);
   const [form, setForm] = useState({
     genericName: "",
@@ -326,7 +334,20 @@ function WholesalerDashboard({ user, setError, setMessage }) {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (user.status === "ACTIVE") load();
+  }, [user.status]);
+
+  async function refreshStatus() {
+    try {
+      const body = await api("/users/me");
+      setUser(body.data);
+      setMessage(`Account status: ${body.data.status}`);
+      setError("");
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
 
   function update(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
@@ -362,6 +383,16 @@ function WholesalerDashboard({ user, setError, setMessage }) {
         <span>{listings.length} listing(s)</span>
       </div>
 
+      {user.status !== "ACTIVE" ? (
+        <div className="review-state">
+          <h3>Application status: {user.status}</h3>
+          <p>
+            Listing tools are available after an administrator approves your
+            wholesaler account.
+          </p>
+          <button type="button" onClick={refreshStatus}>Refresh application status</button>
+        </div>
+      ) : (
       <div className="dashboard-grid">
         <form className="listing-form" onSubmit={createListing}>
           <h3>Create listing</h3>
@@ -398,6 +429,75 @@ function WholesalerDashboard({ user, setError, setMessage }) {
           ))}
         </div>
       </div>
+      )}
+    </section>
+  );
+}
+
+function AdminDashboard({ setError, setMessage }) {
+  const [applications, setApplications] = useState([]);
+  const [notes, setNotes] = useState({});
+
+  async function loadApplications() {
+    setError("");
+    try {
+      const body = await api("/admin/wholesalers/pending");
+      setApplications(body.data || []);
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+
+  useEffect(() => { loadApplications(); }, []);
+
+  async function decide(id, status) {
+    setError("");
+    setMessage("");
+    try {
+      await api(`/admin/wholesalers/${id}/verification`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, notes: notes[id] || "" }),
+      });
+      setMessage(`Wholesaler ${status.toLowerCase()}.`);
+      await loadApplications();
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+
+  return (
+    <section className="dashboard">
+      <div className="dashboard-heading">
+        <div>
+          <p className="eyebrow dark">ADMINISTRATOR</p>
+          <h2>Wholesaler applications</h2>
+        </div>
+        <span>{applications.length} pending</span>
+      </div>
+      {applications.length === 0 ? (
+        <div className="empty-state">No wholesaler applications are waiting for review.</div>
+      ) : applications.map((application) => (
+        <article className="application-card" key={application.id}>
+          <div className="application-details">
+            <h3>{application.companyName}</h3>
+            <p>{application.fullName} · {application.email}</p>
+            <p>{application.phone || "No phone"} · {application.address || "No address"}</p>
+            <p>License: {application.licenseNumber || "Not provided"}</p>
+          </div>
+          <label>
+            Review note (required to reject/suspend)
+            <textarea
+              value={notes[application.id] || ""}
+              onChange={(event) => setNotes({ ...notes, [application.id]: event.target.value })}
+              maxLength={2000}
+            />
+          </label>
+          <div className="application-actions">
+            <button type="button" onClick={() => decide(application.id, "APPROVED")}>Approve</button>
+            <button type="button" className="reject" onClick={() => decide(application.id, "REJECTED")}>Reject</button>
+          </div>
+        </article>
+      ))}
     </section>
   );
 }

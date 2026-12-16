@@ -6,6 +6,7 @@ import com.pharmacaconnect.dto.UserResponse;
 import com.pharmacaconnect.entity.UserEntity;
 import com.pharmacaconnect.repository.UserRepository;
 import com.pharmacaconnect.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -33,9 +34,11 @@ public class AuthController {
     @PostMapping("/auth/register")
     public ResponseEntity<Map<String, Object>> register(
         @Valid @RequestBody RegisterRequest request,
+        HttpServletRequest servletRequest,
         HttpSession session
     ) {
         UserEntity user = authService.register(request);
+        servletRequest.changeSessionId();
         session.setAttribute(SESSION_USER_ID, user.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
             "success", true,
@@ -47,9 +50,11 @@ public class AuthController {
     @PostMapping("/auth/login")
     public ResponseEntity<Map<String, Object>> login(
         @Valid @RequestBody LoginRequest request,
+        HttpServletRequest servletRequest,
         HttpSession session
     ) {
         UserEntity user = authService.login(request);
+        servletRequest.changeSessionId();
         session.setAttribute(SESSION_USER_ID, user.getId());
         return ResponseEntity.ok(Map.of(
             "success", true,

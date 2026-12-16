@@ -9,9 +9,10 @@
 
 ## Current progress
 
-Requirements, design, backend authentication/listing APIs, and React integration
-are implemented. MySQL is configured with the `Pharma` database, and Flyway
-applies the core schema automatically. Functional testing is ongoing.
+Requirements, design, backend authentication, listing discovery and management,
+wholesaler approval, and React integration are implemented. MySQL uses the
+`Pharma` database, with schema changes applied by Flyway. Automated and live
+authorization tests are in progress.
 
 ## Backend
 
@@ -20,6 +21,13 @@ The backend is a Spring Boot Maven project:
 ```powershell
 Set-Location backend
 & 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' package
+```
+
+Run backend tests:
+
+```powershell
+Set-Location backend
+& 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' test
 ```
 
 Run the Spring Boot application with Maven:
@@ -50,10 +58,26 @@ spring.datasource.password=your-local-mysql-password
 Do not commit this file. Alternatively, set `MYSQL_DATABASE`, `MYSQL_USERNAME`,
 and `MYSQL_PASSWORD` in the process environment.
 
+To create the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and
+`BOOTSTRAP_ADMIN_PASSWORD` in the environment before starting the backend. The
+bootstrap creates an administrator only when that email does not already exist;
+it never promotes an existing non-administrator account. Keep these values
+private and rotate the password after initial setup.
+
+The administrator review endpoints are:
+
+- `GET /api/v1/admin/wholesalers/pending`
+- `PATCH /api/v1/admin/wholesalers/{id}/verification`
+
+The update body accepts `APPROVED`, `REJECTED`, or `SUSPENDED`. Rejection and
+suspension require a reason; every decision is recorded in the verification
+audit table. Administrator and wholesaler routes require an authenticated
+session with the matching role. Public listing search and details remain open.
+
 ## Frontend
 
 ```powershell
-cd frontend
+Set-Location frontend
 npm install
 npm run dev
 ```

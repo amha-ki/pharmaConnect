@@ -46,7 +46,9 @@ flowchart TB
 erDiagram
     USERS ||--o| WHOLESALERS : "has"
     USERS ||--o| PHARMACIES : "has"
+    USERS ||--o{ WHOLESALER_VERIFICATION_EVENTS : "records"
     WHOLESALERS ||--o{ MEDICINE_LISTINGS : "owns"
+    WHOLESALERS ||--o{ WHOLESALER_VERIFICATION_EVENTS : "has decisions"
     MEDICINES ||--o{ MEDICINE_LISTINGS : "referenced by"
 
     USERS {
@@ -100,6 +102,16 @@ erDiagram
         varchar status
         timestamp updated_at
     }
+
+    WHOLESALER_VERIFICATION_EVENTS {
+        bigint id PK
+        bigint wholesaler_id FK
+        bigint administrator_id FK
+        varchar previous_status
+        varchar new_status
+        text notes
+        timestamp created_at
+    }
 ```
 
 ## 4. Core Java Package Structure
@@ -120,7 +132,7 @@ src/main/resources/
   db/migration/
 ```
 
-The React project will remain separate from the Jakarta backend and communicate
+The React project will remain separate from the Spring backend and communicate
 only through `/api/v1`.
 
 ## 5. REST API Specification

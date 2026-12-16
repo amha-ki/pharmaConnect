@@ -438,6 +438,68 @@ a {
   font-weight: 800;
 }
 
+.review-state,
+.application-card {
+  margin-bottom: 16px;
+  padding: 22px;
+  border: 1px solid #dde7e3;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.review-state button,
+.application-actions button {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #1e6961;
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.application-card {
+  display: grid;
+  grid-template-columns: 1fr minmax(220px, 360px) auto;
+  align-items: center;
+  gap: 18px;
+}
+
+.application-details h3 {
+  margin: 0 0 8px;
+}
+
+.application-details p {
+  margin: 5px 0;
+  color: #667b76;
+}
+
+.application-card label {
+  display: grid;
+  gap: 6px;
+  color: #47635e;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.application-card textarea {
+  min-height: 76px;
+  resize: vertical;
+  border: 1px solid #cbd8d4;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+}
+
+.application-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.application-actions .reject {
+  background: #9c4545;
+}
+
 footer {
   display: flex;
   justify-content: space-between;
@@ -457,7 +519,8 @@ footer {
 
 @media (max-width: 760px) {
   .dashboard-grid,
-  .detail-grid {
+  .detail-grid,
+  .application-card {
     grid-template-columns: 1fr;
   }
 
