@@ -16,6 +16,7 @@ import com.pharmacaconnect.entity.WholesalerEntity;
 import com.pharmacaconnect.exception.ForbiddenException;
 import com.pharmacaconnect.repository.MedicineListingRepository;
 import com.pharmacaconnect.repository.MedicineRepository;
+import com.pharmacaconnect.repository.PharmacyOrderRepository;
 import com.pharmacaconnect.repository.UserRepository;
 import com.pharmacaconnect.repository.WholesalerRepository;
 import java.math.BigDecimal;
@@ -36,6 +37,8 @@ class ListingServiceTest {
     private WholesalerRepository wholesalers;
     @Mock
     private MedicineRepository medicines;
+    @Mock
+    private PharmacyOrderRepository orders;
     @Mock
     private MedicineListingRepository listings;
     @InjectMocks
