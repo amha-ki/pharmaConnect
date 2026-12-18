@@ -12,6 +12,8 @@ flowchart LR
 
 The React application is a presentation client. Authentication, role checks,
 ownership checks, validation, and state transitions remain in the Spring backend.
+Springdoc generates the OpenAPI 3 specification and Swagger UI from the REST
+controllers and DTO validation constraints.
 
 ## 2. Use Cases
 
@@ -30,10 +32,12 @@ flowchart TB
     Pharmacy --> Browse
     Pharmacy --> Search
     Pharmacy --> View["View listing and supplier contact"]
+    Pharmacy --> Order["Send order request and track response"]
 
     Wholesaler --> Login
     Wholesaler --> Profile["Submit company profile"]
     Wholesaler --> Listing["Create or manage own listings"]
+    Wholesaler --> OrderReview["Accept or reject order requests"]
 
     Admin --> Login
     Admin --> Review["Review wholesaler applications"]
@@ -48,6 +52,8 @@ erDiagram
     USERS ||--o| PHARMACIES : "has"
     USERS ||--o{ WHOLESALER_VERIFICATION_EVENTS : "records"
     WHOLESALERS ||--o{ MEDICINE_LISTINGS : "owns"
+    PHARMACIES ||--o{ PHARMACY_ORDERS : "requests"
+    MEDICINE_LISTINGS ||--o{ PHARMACY_ORDERS : "requested in"
     WHOLESALERS ||--o{ WHOLESALER_VERIFICATION_EVENTS : "has decisions"
     MEDICINES ||--o{ MEDICINE_LISTINGS : "referenced by"
 
@@ -112,6 +118,22 @@ erDiagram
         text notes
         timestamp created_at
     }
+
+    PHARMACY_ORDERS {
+        bigint id PK
+        bigint pharmacy_id FK
+        bigint listing_id FK
+        varchar generic_name
+        varchar brand_name
+        varchar strength
+        decimal quantity
+        varchar unit
+        decimal unit_price
+        varchar currency
+        varchar status
+        timestamp created_at
+        timestamp updated_at
+    }
 ```
 
 ## 4. Core Java Package Structure
@@ -147,7 +169,8 @@ List responses use pagination metadata. Errors use a consistent JSON shape.
 | POST | `/api/v1/auth/register` | Public | Register pharmacy owner or wholesaler |
 | POST | `/api/v1/auth/login` | Public | Authenticate |
 | POST | `/api/v1/auth/logout` | Authenticated | End session |
-| GET | `/api/v1/users/me` | Authenticated | Get current profile |
+| GET | `/api/v1/users/me` | Public session check | Get current profile, or `data: null` when signed out |
+| PUT | `/api/v1/users/me` | Authenticated | Update profile name and phone |
 
 ### Wholesalers
 
@@ -156,7 +179,10 @@ List responses use pagination metadata. Errors use a consistent JSON shape.
 | GET | `/api/v1/wholesalers` | Public | Browse approved wholesalers |
 | GET | `/api/v1/wholesalers/{id}` | Public | View approved profile |
 | GET | `/api/v1/admin/wholesalers/pending` | Administrator | List pending applications |
+| GET | `/api/v1/admin/wholesalers` | Administrator | Review all supplier account statuses |
 | PATCH | `/api/v1/admin/wholesalers/{id}/verification` | Administrator | Approve, reject, or suspend |
+| GET | `/api/v1/admin/users` | Administrator | List pharmacy owners and wholesalers, excluding administrators |
+| PATCH | `/api/v1/admin/users/{id}/status` | Administrator | Block or restore a non-admin account |
 
 ### Listings
 
@@ -168,6 +194,21 @@ List responses use pagination metadata. Errors use a consistent JSON shape.
 | PUT | `/api/v1/listings/{id}` | Owning wholesaler | Update listing |
 | PATCH | `/api/v1/listings/{id}/status` | Owning wholesaler | Change listing status |
 | DELETE | `/api/v1/listings/{id}` | Owning wholesaler | Remove listing |
+
+### Order requests
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/orders` | Pharmacy owner | Request a quantity from an active listing |
+| GET | `/api/v1/orders/mine` | Pharmacy owner or wholesaler | View own requests or incoming requests |
+| PATCH | `/api/v1/orders/{id}/status` | Owning wholesaler | Accept or reject a pending request |
+| PATCH | `/api/v1/orders/{id}/cancel` | Requesting pharmacy | Cancel a pending request |
+
+Order request states are `PENDING`, `ACCEPTED`, `REJECTED`, and `CANCELLED`.
+Requests keep the medicine, requested quantity, and indicative unit price as a
+snapshot. They do not reserve or decrement stock or process payment or delivery.
+The pharmacy and wholesaler can see each other's names while a request is
+pending; phone and email contact details are returned only after acceptance.
 
 ## 6. Response Conventions
 
@@ -226,10 +267,11 @@ browsing results.
 | Discovery | Search, filters, paginated active listings, register/login links |
 | Registration | Account role, validation, clear server errors |
 | Login | Credentials, authentication result, role redirect |
-| Wholesaler dashboard | Verification status and owned listing table |
+| Pharmacy workspace | Medicine discovery, order requests, order history, and account settings |
+| Wholesaler workspace | Verification status, owned listings, incoming order requests, and account settings |
 | Create/edit listing | Medicine fields, quantity/unit, price/currency, expiry |
 | Listing details | Medicine data, availability disclaimer, wholesaler contact links |
-| Administrator dashboard | Pending applications and review actions |
+| Administrator workspace | Pending applications, review actions, and account settings |
 
 React routing will separate public and protected views. The frontend will hide
 restricted controls, while the backend remains the authority for all access.
@@ -248,7 +290,7 @@ restricted controls, while the backend remains the authority for all access.
 ## 10. Phase 2 Completion Criteria
 
 - Use-case model defines all three roles.
-- Architecture separates React, JAX-RS, JPA, and MySQL.
+- Architecture separates React, Spring Boot REST, JPA, and MySQL.
 - ERD covers users, role profiles, medicines, and listings.
 - REST resources and common JSON conventions are documented.
 - React screen responsibilities are mapped.
