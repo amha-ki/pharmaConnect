@@ -1,32 +1,93 @@
 # PharmaConnect
 
+> A role-based medicine discovery and order-request platform connecting pharmacies with verified pharmaceutical wholesalers.
+
+[![Backend](https://img.shields.io/badge/backend-Spring%20Boot-6DB33F?logo=springboot&logoColor=white)](backend)
+[![Frontend](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61DAFB?logo=react&logoColor=20232A)](frontend)
+[![Database](https://img.shields.io/badge/database-MySQL-4479A1?logo=mysql&logoColor=white)](backend/src/main/resources/db/migration)
+[![API](https://img.shields.io/badge/API-REST%20%2F%20OpenAPI-85EA2D?logo=swagger&logoColor=111)](http://localhost:8080/swagger-ui/index.html)
+
+## Why PharmaConnect?
+
+PharmaConnect provides a focused coordination workflow for the pharmaceutical supply chain:
+
+```text
+Pharmacy owner  →  discovers a medicine  →  sends an order request
+Wholesaler      →  manages listings       →  accepts or rejects the request
+Administrator   →  verifies wholesalers   →  keeps the marketplace trusted
+```
+
+The platform deliberately stops at coordination. It does not process payments, reserve stock, arrange delivery, or provide built-in messaging.
+
+## Features
+
+- Secure registration, login, logout, and session-based authentication
+- Separate administrator, wholesaler, and pharmacy-owner workspaces
+- Administrator approval, rejection, suspension, blocking, and restoration
+- Auditable wholesaler verification decisions
+- Medicine listing creation, editing, availability control, search, filtering, and pagination
+- Pharmacy order requests with accept, reject, and cancel workflows
+- Order-time snapshots for medicine, quantity, unit, currency, and indicative price
+- Contact details revealed only after an order is accepted
+- Server-side validation, role-based access control, ownership checks, and safe JSON errors
+- Flyway database migrations and interactive Swagger/OpenAPI documentation
+- Responsive React interface for desktop and mobile browsers
+
 ## Technology
 
-- Backend: Java, Spring Boot, Spring MVC, Spring Security
-- Database: MySQL
-- Frontend: React with Vite
-- API base: `/api/v1`
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, CSS |
+| Backend | Java, Spring Boot, Spring MVC, Spring Security |
+| Persistence | JPA / Hibernate, MySQL, Flyway |
+| API | REST at `/api/v1`, OpenAPI 3 |
+| Testing | Maven, JUnit, Mockito, MockMvc |
 
-## Current progress
+## Local setup
 
-Requirements, design, backend authentication, listing discovery and management,
-wholesaler verification, pharmacy order requests, administrator user management,
-and React integration are implemented. MySQL uses the `Pharma` database, with
-schema changes applied by Flyway. The backend suite has 21 passing tests, and
-the Swagger UI and OpenAPI endpoints have been verified locally.
+Docker is optional. The normal local setup uses an installed MySQL server.
 
-For the presentation workflow, see [DEMO_GUIDE.md](DEMO_GUIDE.md). The original
-proposal is supplemented by [IMPLEMENTED_SCOPE.md](document/IMPLEMENTED_SCOPE.md)
-to record the approved additions made during implementation.
+### 1. Prepare MySQL
 
-## Backend
+Create a database named `Pharma`. Flyway applies the schema automatically when the backend starts.
 
-The backend is a Spring Boot Maven project:
+Keep local credentials in the ignored file `backend/application-local.properties`:
+
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/Pharma?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+spring.datasource.username=root
+spring.datasource.password=your-local-mysql-password
+app.bootstrap-admin.email=admin@example.com
+app.bootstrap-admin.password=your-admin-password
+app.bootstrap-admin.full-name=PharmaConnect Administrator
+```
+
+Never commit this file or any real password.
+
+### 2. Start the backend
+
+From the project root:
 
 ```powershell
 Set-Location backend
-& 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' package
+& 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' spring-boot:run
 ```
+
+The API runs at `http://localhost:8080`.
+
+### 3. Start the frontend
+
+Open a second PowerShell window:
+
+```powershell
+Set-Location frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173` in your browser. Vite proxies `/api` requests to the backend so session cookies work locally.
+
+## Verification
 
 Run backend tests:
 
@@ -35,125 +96,69 @@ Set-Location backend
 & 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' test
 ```
 
-Run the Spring Boot application with Maven:
+Build the frontend:
 
 ```powershell
-Set-Location backend
-& 'C:\Tools\apache-maven-3.9.11\bin\mvn.cmd' spring-boot:run
+Set-Location frontend
+npm run build
 ```
 
-The initial health endpoint is:
+Recommended manual workflow:
 
-```text
-GET /api/v1/health
-```
+1. Register a wholesaler and a pharmacy owner.
+2. Log in as administrator and approve the wholesaler.
+3. Create a medicine listing as the wholesaler.
+4. Find the listing as the pharmacy owner and submit an order request.
+5. Accept or reject the request as the wholesaler.
+6. Confirm contact details are available after acceptance.
+
+See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the presentation walkthrough.
 
 ## API documentation
 
-The backend generates an OpenAPI 3 specification and serves an interactive
-Swagger UI. Start the backend, then open:
+With the backend running:
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
 - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 - OpenAPI YAML: `http://localhost:8080/v3/api-docs.yaml`
+- Health check: `http://localhost:8080/api/v1/health`
 
-In Swagger UI, call `POST /api/v1/auth/login` first. The API uses a browser
-session cookie, which the browser reuses for subsequent calls. Protected routes
-still enforce their administrator, wholesaler, or pharmacy-owner roles.
+Protected endpoints use the browser session cookie and enforce the appropriate role on the server.
 
-## Containerized deployment
+## Optional container setup
 
-Docker Compose can run MySQL, the Spring API, and the production React site
-together. Copy `.env.example` to `.env`, replace every example password and set
-the initial administrator details, then run:
+Docker Compose can run MySQL, the Spring API, and the production React site together. This is optional and does not replace the local setup above.
 
 ```powershell
 Copy-Item .env.example .env
+# Edit .env and replace every example password.
 docker compose up --build
 ```
 
-Open the application at `http://localhost:8081`. Swagger UI is available at
-`http://localhost:8081/swagger-ui/index.html`; the frontend proxy forwards API
-and OpenAPI requests to the backend while keeping session cookies same-origin.
-The MySQL data is kept in the `pharma_data` named volume across container
-restarts. For an internet-facing host, put the stack behind an HTTPS reverse
-proxy that forwards `X-Forwarded-Proto`, and keep `.env` private.
+The containerized application opens at `http://localhost:8081`. Keep `.env` private. For a public deployment, use HTTPS, secure production secrets, firewall rules, and regular database backups.
 
-## Database
+## Project structure
 
-Create a MySQL database named `Pharma`. Flyway applies the schema migration in
-`backend/src/main/resources/db/migration` on startup.
-
-Store local credentials in the ignored file `backend/application-local.properties`:
-
-```properties
-spring.datasource.username=root
-spring.datasource.password=your-local-mysql-password
+```text
+backend/
+  src/main/java/       API, security, services, entities, repositories
+  src/main/resources/  application settings and Flyway migrations
+  src/test/             backend tests
+frontend/
+  src/app/              application shell and views
+  src/components/       reusable React components
+  src/api/              HTTP client
+  src/styles/           global styles
+document/                proposal and implementation scope
 ```
 
-Do not commit this file. Alternatively, set `MYSQL_DATABASE`, `MYSQL_USERNAME`,
-and `MYSQL_PASSWORD` in the process environment.
+## Scope and documentation
 
-To create the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and
-`BOOTSTRAP_ADMIN_PASSWORD` in the environment before starting the backend. The
-bootstrap creates an administrator only when that email does not already exist;
-it never promotes an existing non-administrator account. Keep these values
-private and rotate the password after initial setup.
+- [Requirements](REQUIREMENTS.md)
+- [System design](DESIGN.md)
+- [Implemented scope](document/IMPLEMENTED_SCOPE.md)
+- [Demo guide](DEMO_GUIDE.md)
 
-The administrator review endpoints are:
+## License
 
-- `GET /api/v1/admin/wholesalers/pending`
-- `GET /api/v1/admin/wholesalers`
-- `PATCH /api/v1/admin/wholesalers/{id}/verification`
-- `GET /api/v1/admin/users` (pharmacy owners and wholesalers; excludes administrators)
-- `PATCH /api/v1/admin/users/{id}/status` (block or restore an account)
-
-The update body accepts `APPROVED`, `REJECTED`, or `SUSPENDED`. Rejection and
-suspension require a reason; every decision is recorded in the verification
-audit table. Administrator and wholesaler routes require an authenticated
-session with the matching role. Public listing search and details remain open.
-
-Pharmacy owners can send order requests for active listings with
-`POST /api/v1/orders`, then review them with `GET /api/v1/orders/mine`. The
-requesting pharmacy can cancel a pending request. The wholesaler that owns the
-listing can accept or reject it with `PATCH /api/v1/orders/{id}/status`.
-Requests save the order-time medicine and indicative unit price; they do not
-reserve or decrement advertised quantity and do not involve payment or delivery.
-All signed-in roles can update their name and phone with `PUT /api/v1/users/me`.
-Each party can see the other party's name on a request. Phone and email are
-returned by the API only after the wholesaler accepts that request.
-Listing removal is soft when an order references that listing, preserving order
-history while hiding the listing from public discovery.
-
-### JSON request and response handling
-
-Spring Boot uses Jackson to deserialize JSON request bodies into validated DTOs
-and serialize response DTOs as JSON. Dates use ISO-8601 formats (`yyyy-MM-dd`
-for expiry dates and ISO timestamps for update times). Malformed JSON and invalid
-enum/date values return HTTP 400 with a safe JSON error response. Validation
-failures include an `errors` array with field-level messages.
-
-Order responses include pharmacy and wholesaler phone/email only after acceptance.
-The interface reveals email addresses on demand as plain text; phone numbers
-remain tap-to-call. Listing search is paginated with `page`
-(1-based) and `size` (maximum 100), and accepts `search`, `genericName`,
-`brandName`, `strength`, `dosageForm`, and `location` filters.
-
-## Frontend
-
-```powershell
-Set-Location frontend
-npm install
-npm run dev
-```
-
-The frontend runs at `http://localhost:5173` by default. Set `VITE_API_URL` to
-override the API base URL. During local development, Vite proxies `/api` to
-`http://localhost:8080` so browser session cookies stay on the frontend origin.
-Set `BACKEND_URL` if the backend runs elsewhere, then restart the Vite server.
-
-Frontend source is grouped by responsibility: `src/app` contains the app shell,
-`src/components` contains reusable UI pieces, `src/api` contains the HTTP client,
-and `src/styles` contains global styles. Static assets such as the favicon live
-in `public`.
-# pharmaConnect
+This project is currently intended for academic and demonstration use.
