@@ -5,6 +5,8 @@ import com.pharmacaconnect.dto.ListingStatusRequest;
 import com.pharmacaconnect.dto.UpdateListingRequest;
 import com.pharmacaconnect.exception.UnauthorizedException;
 import com.pharmacaconnect.service.ListingService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/api/v1/listings")
+@Tag(name = "Medicine Listings")
 public class ListingController {
     private static final String SESSION_USER_ID = "USER_ID";
     private final ListingService listingService;
@@ -35,6 +38,7 @@ public class ListingController {
     }
 
     @GetMapping
+    @Operation(summary = "Search and browse active listings", description = "Supports medicine filters, location, sorting, and 1-based pagination. Page size is capped at 100.")
     public ResponseEntity<Map<String, Object>> browse(
         @RequestParam(required = false) String search,
         @RequestParam(required = false) String genericName,
@@ -64,7 +68,7 @@ public class ListingController {
             "message", "Listings retrieved successfully",
             "data", results.getContent(),
             "meta", Map.of(
-                "page", page,
+                "page", safePage + 1,
                 "size", safeSize,
                 "totalElements", results.getTotalElements(),
                 "totalPages", results.getTotalPages()
@@ -73,6 +77,7 @@ public class ListingController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get listing details")
     public ResponseEntity<Map<String, Object>> detail(@PathVariable Long id) {
         return ResponseEntity.ok(Map.of(
             "success", true,
@@ -82,6 +87,7 @@ public class ListingController {
     }
 
     @PostMapping
+    @Operation(summary = "Create a listing as an approved wholesaler")
     public ResponseEntity<Map<String, Object>> create(
         @Valid @RequestBody CreateListingRequest request,
         HttpSession session
@@ -95,6 +101,7 @@ public class ListingController {
     }
 
     @GetMapping("/mine")
+    @Operation(summary = "List the signed-in wholesaler's listings")
     public ResponseEntity<Map<String, Object>> mine(HttpSession session) {
         Long userId = requireUserId(session);
         return ResponseEntity.ok(Map.of(
@@ -105,6 +112,7 @@ public class ListingController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Update an owned listing")
     public ResponseEntity<Map<String, Object>> update(
         @PathVariable Long id,
         @Valid @RequestBody UpdateListingRequest request,
@@ -119,6 +127,7 @@ public class ListingController {
     }
 
     @PatchMapping("/{id}/status")
+    @Operation(summary = "Change an owned listing's availability")
     public ResponseEntity<Map<String, Object>> changeStatus(
         @PathVariable Long id,
         @Valid @RequestBody ListingStatusRequest request,
@@ -133,6 +142,7 @@ public class ListingController {
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Remove an owned listing")
     public ResponseEntity<Map<String, Object>> delete(
         @PathVariable Long id,
         HttpSession session
@@ -141,7 +151,7 @@ public class ListingController {
         listingService.delete(userId, id);
         return ResponseEntity.ok(Map.of(
             "success", true,
-            "message", "Listing deleted successfully",
+            "message", "Listing removed successfully",
             "data", Map.of()
         ));
     }

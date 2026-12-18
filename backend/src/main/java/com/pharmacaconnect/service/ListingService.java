@@ -15,9 +15,11 @@ import com.pharmacaconnect.exception.ForbiddenException;
 import com.pharmacaconnect.exception.NotFoundException;
 import com.pharmacaconnect.repository.MedicineListingRepository;
 import com.pharmacaconnect.repository.MedicineRepository;
+import com.pharmacaconnect.repository.PharmacyOrderRepository;
 import com.pharmacaconnect.repository.UserRepository;
 import com.pharmacaconnect.repository.WholesalerRepository;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.data.domain.Page;
@@ -31,24 +33,27 @@ public class ListingService {
     private final UserRepository users;
     private final WholesalerRepository wholesalers;
     private final MedicineRepository medicines;
+    private final PharmacyOrderRepository orders;
     private final MedicineListingRepository listings;
 
     public ListingService(
         UserRepository users,
         WholesalerRepository wholesalers,
         MedicineRepository medicines,
+        PharmacyOrderRepository orders,
         MedicineListingRepository listings
     ) {
         this.users = users;
         this.wholesalers = wholesalers;
         this.medicines = medicines;
+        this.orders = orders;
         this.listings = listings;
     }
 
     @Transactional
     public ListingResponse create(Long userId, CreateListingRequest request) {
         WholesalerEntity wholesaler = requireApprovedWholesaler(userId);
-        validateListingValues(request.quantity().doubleValue(), request.currency(), request.expiryDate());
+        validateListingValues(request.quantity(), request.currency(), request.expiryDate());
 
         MedicineEntity medicine = findOrCreateMedicine(request);
         MedicineListingEntity listing = new MedicineListingEntity();
@@ -69,8 +74,12 @@ public class ListingService {
     public ListingResponse update(Long userId, Long listingId, UpdateListingRequest request) {
         WholesalerEntity wholesaler = requireApprovedWholesaler(userId);
         MedicineListingEntity listing = requireOwnedListing(wholesaler, listingId);
-        validateListingValues(request.quantity().doubleValue(), request.currency(), request.expiryDate());
+        validateListingValues(request.quantity(), request.currency(), request.expiryDate());
 
+        listing.setMedicine(findOrCreateMedicine(
+            request.genericName(), request.brandName(), request.strength(),
+            request.dosageForm(), request.manufacturer()
+        ));
         listing.setQuantity(request.quantity());
         listing.setUnit(request.unit().trim());
         listing.setPrice(request.price());
@@ -93,7 +102,12 @@ public class ListingService {
     public void delete(Long userId, Long listingId) {
         WholesalerEntity wholesaler = requireApprovedWholesaler(userId);
         MedicineListingEntity listing = requireOwnedListing(wholesaler, listingId);
-        listings.delete(listing);
+        if (orders.existsByListing_Id(listingId)) {
+            listing.setStatus(ListingStatus.REMOVED);
+            listings.save(listing);
+        } else {
+            listings.delete(listing);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -117,7 +131,8 @@ public class ListingService {
     ) {
         Specification<MedicineListingEntity> specification = Specification
             .where(statusActive())
-            .and(expiryNotPast());
+            .and(expiryNotPast())
+            .and(wholesalerApprovedAndActive());
 
         if (hasText(search)) {
             specification = specification.and(searchMedicine(search));
@@ -146,7 +161,9 @@ public class ListingService {
         MedicineListingEntity listing = listings.findById(listingId)
             .orElseThrow(() -> new NotFoundException("Listing not found"));
         if (listing.getStatus() != ListingStatus.ACTIVE
-            || listing.getExpiryDate().isBefore(LocalDate.now())) {
+            || listing.getExpiryDate().isBefore(LocalDate.now())
+            || listing.getWholesaler().getVerificationStatus() != VerificationStatus.APPROVED
+            || listing.getWholesaler().getUser().getStatus() != AccountStatus.ACTIVE) {
             throw new NotFoundException("Listing is not currently available");
         }
         return toResponse(listing);
@@ -160,6 +177,13 @@ public class ListingService {
     private Specification<MedicineListingEntity> expiryNotPast() {
         return (root, query, builder) ->
             builder.greaterThanOrEqualTo(root.get("expiryDate"), LocalDate.now());
+    }
+
+    private Specification<MedicineListingEntity> wholesalerApprovedAndActive() {
+        return (root, query, builder) -> builder.and(
+            builder.equal(root.get("wholesaler").get("verificationStatus"), VerificationStatus.APPROVED),
+            builder.equal(root.get("wholesaler").get("user").get("status"), AccountStatus.ACTIVE)
+        );
     }
 
     private Specification<MedicineListingEntity> searchMedicine(String value) {
@@ -233,10 +257,20 @@ public class ListingService {
     }
 
     private MedicineEntity findOrCreateMedicine(CreateListingRequest request) {
-        String genericName = request.genericName().trim();
-        String brandName = normalize(request.brandName());
-        String strength = normalize(request.strength());
-        String dosageForm = normalize(request.dosageForm());
+        return findOrCreateMedicine(request.genericName(), request.brandName(), request.strength(), request.dosageForm(), request.manufacturer());
+    }
+
+    private MedicineEntity findOrCreateMedicine(
+        String suppliedGenericName,
+        String suppliedBrandName,
+        String suppliedStrength,
+        String suppliedDosageForm,
+        String suppliedManufacturer
+    ) {
+        String genericName = suppliedGenericName.trim();
+        String brandName = normalize(suppliedBrandName);
+        String strength = normalize(suppliedStrength);
+        String dosageForm = normalize(suppliedDosageForm);
 
         for (MedicineEntity candidate : medicines.findByGenericNameIgnoreCase(genericName)) {
             if (equalsIgnoreCase(candidate.getBrandName(), brandName)
@@ -251,15 +285,15 @@ public class ListingService {
         medicine.setBrandName(brandName);
         medicine.setStrength(strength);
         medicine.setDosageForm(dosageForm);
-        medicine.setManufacturer(normalize(request.manufacturer()));
+        medicine.setManufacturer(normalize(suppliedManufacturer));
         return medicines.save(medicine);
     }
 
-    private void validateListingValues(double quantity, String currency, LocalDate expiryDate) {
-        if (quantity <= 0) {
+    private void validateListingValues(BigDecimal quantity, String currency, LocalDate expiryDate) {
+        if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than zero");
         }
-        if (currency == null || currency.trim().length() != 3) {
+        if (currency == null || !currency.trim().matches("[A-Za-z]{3}")) {
             throw new IllegalArgumentException("Currency must contain a three-letter code");
         }
         if (expiryDate == null || !expiryDate.isAfter(LocalDate.now())) {

@@ -36,6 +36,10 @@ public class SecurityConfig {
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/v1/health").permitAll()
+                .requestMatchers(
+                    "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
+                    "/swagger-ui/**", "/swagger-ui.html"
+                ).permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMINISTRATOR")
                 .requestMatchers(HttpMethod.GET, "/api/v1/listings/mine").hasRole("WHOLESALER")
@@ -44,6 +48,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/v1/listings/**").hasRole("WHOLESALER")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/listings/**").hasRole("WHOLESALER")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/listings/**").hasRole("WHOLESALER")
+                .requestMatchers(HttpMethod.POST, "/api/v1/orders").hasRole("PHARMACY_OWNER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("PHARMACY_OWNER", "WHOLESALER")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status").hasRole("WHOLESALER")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/cancel").hasRole("PHARMACY_OWNER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/users/me").permitAll()
                 .requestMatchers("/api/v1/users/**").authenticated()
                 .anyRequest().denyAll()
             )

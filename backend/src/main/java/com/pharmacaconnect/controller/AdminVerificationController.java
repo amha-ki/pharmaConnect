@@ -3,6 +3,8 @@ package com.pharmacaconnect.controller;
 import com.pharmacaconnect.dto.VerificationDecisionRequest;
 import com.pharmacaconnect.exception.UnauthorizedException;
 import com.pharmacaconnect.service.WholesalerVerificationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/admin/wholesalers")
+@Tag(name = "Administration - Wholesaler Verification")
 public class AdminVerificationController {
     private static final String SESSION_USER_ID = "USER_ID";
     private final WholesalerVerificationService verificationService;
@@ -25,6 +28,7 @@ public class AdminVerificationController {
     }
 
     @GetMapping("/pending")
+    @Operation(summary = "List pending wholesaler applications")
     public ResponseEntity<Map<String, Object>> pending(HttpSession session) {
         return ResponseEntity.ok(Map.of(
             "success", true,
@@ -33,7 +37,18 @@ public class AdminVerificationController {
         ));
     }
 
+    @GetMapping
+    @Operation(summary = "List all wholesaler verification statuses")
+    public ResponseEntity<Map<String, Object>> all(HttpSession session) {
+        return ResponseEntity.ok(Map.of(
+            "success", true,
+            "message", "Wholesaler accounts retrieved",
+            "data", verificationService.allWholesalers(requireUserId(session))
+        ));
+    }
+
     @PatchMapping("/{id}/verification")
+    @Operation(summary = "Approve, reject, or suspend a wholesaler", description = "Rejection and suspension require an administrative reason and are audited.")
     public ResponseEntity<Map<String, Object>> decide(
         @PathVariable Long id,
         @Valid @RequestBody VerificationDecisionRequest request,

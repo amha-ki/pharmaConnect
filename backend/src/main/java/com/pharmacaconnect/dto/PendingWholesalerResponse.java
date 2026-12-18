@@ -1,5 +1,6 @@
 package com.pharmacaconnect.dto;
 
+import com.pharmacaconnect.entity.VerificationStatus;
 import java.time.Instant;
 
 public record PendingWholesalerResponse(
@@ -10,5 +11,6 @@ public record PendingWholesalerResponse(
     String fullName,
     String email,
     String phone,
-    Instant submittedAt
+    Instant submittedAt,
+    VerificationStatus verificationStatus
 ) {}

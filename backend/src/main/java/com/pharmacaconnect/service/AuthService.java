@@ -3,6 +3,7 @@ package com.pharmacaconnect.service;
 import com.pharmacaconnect.dto.LoginRequest;
 import com.pharmacaconnect.dto.RegisterRequest;
 import com.pharmacaconnect.dto.UserResponse;
+import com.pharmacaconnect.dto.UpdateProfileRequest;
 import com.pharmacaconnect.entity.AccountStatus;
 import com.pharmacaconnect.entity.PharmacyEntity;
 import com.pharmacaconnect.entity.UserEntity;
@@ -104,5 +105,14 @@ public class AuthService {
             user.getRole(),
             user.getStatus()
         );
+    }
+
+    @Transactional
+    public UserResponse updateProfile(Long userId, UpdateProfileRequest request) {
+        UserEntity user = users.findById(userId)
+            .orElseThrow(() -> new IllegalArgumentException("User account no longer exists"));
+        user.setFullName(request.fullName().trim());
+        user.setPhone(request.phone() == null || request.phone().isBlank() ? null : request.phone().trim());
+        return toResponse(users.save(user));
     }
 }

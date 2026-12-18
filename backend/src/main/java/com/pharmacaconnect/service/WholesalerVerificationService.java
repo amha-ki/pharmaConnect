@@ -42,6 +42,12 @@ public class WholesalerVerificationService {
             .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<PendingWholesalerResponse> allWholesalers(Long administratorId) {
+        requireAdministrator(administratorId);
+        return wholesalers.findAllByOrderByIdAsc().stream().map(this::toResponse).toList();
+    }
+
     @Transactional
     public PendingWholesalerResponse decide(
         Long administratorId,
@@ -108,7 +114,8 @@ public class WholesalerVerificationService {
             user.getFullName(),
             user.getEmail(),
             user.getPhone(),
-            user.getCreatedAt()
+            user.getCreatedAt(),
+            wholesaler.getVerificationStatus()
         );
     }
 }
